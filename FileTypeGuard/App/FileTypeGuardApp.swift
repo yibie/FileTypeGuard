@@ -4,6 +4,17 @@ import SwiftUI
 struct FileTypeGuardApp: App {
     @StateObject private var appCoordinator = AppCoordinator()
 
+    // macOS 27 的 MenuBarExtra 会回写当前值，重复发布会触发 Scene 循环更新。
+    private var menuBarInserted: Binding<Bool> {
+        Binding(
+            get: { appCoordinator.hideDockIcon },
+            set: { value in
+                guard value != appCoordinator.hideDockIcon else { return }
+                appCoordinator.hideDockIcon = value
+            }
+        )
+    }
+
     var body: some Scene {
         WindowGroup(id: "main") {
             MainView()
@@ -12,7 +23,7 @@ struct FileTypeGuardApp: App {
         .defaultSize(width: 900, height: 600)
 
         // 隐藏 Dock 图标时，通过菜单栏图标访问应用
-        MenuBarExtra(String(localized: "open_filetypeguard"), systemImage: "shield.checkered", isInserted: $appCoordinator.hideDockIcon) {
+        MenuBarExtra(String(localized: "open_filetypeguard"), systemImage: "shield.checkered", isInserted: menuBarInserted) {
             MenuBarMenuView()
         }
     }
