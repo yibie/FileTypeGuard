@@ -1,11 +1,12 @@
 import Foundation
+import AppKit
 import ApplicationServices
 import UniformTypeIdentifiers
 import CoreServices
 
 /// Launch Services 管理器
 /// 封装 macOS Launch Services API，用于读取和设置文件类型关联
-final class LaunchServicesManager {
+final class LaunchServicesManager: AssociationService {
 
     // MARK: - Error Types
 
@@ -59,104 +60,38 @@ final class LaunchServicesManager {
         return bundleID
     }
 
-    /// 设置指定 UTI 的默认打开应用
-    /// - Parameters:
-    ///   - bundleID: 应用的 Bundle ID，如 "com.apple.Preview"
-    ///   - uti: 统一类型标识符，如 "com.adobe.pdf"
-    /// - Throws: LSError 如果设置失败
-    func setDefaultApplication(_ bundleID: String, for uti: String) throws {
-        guard !uti.isEmpty, !bundleID.isEmpty else {
-            throw LSError.invalidUTI
-        }
+    func preferredFileType(for fileExtension: String) -> String? {
+        UTIManager.shared.getUTI(forExtension: fileExtension)
+    }
 
-        let bundleIDCF = bundleID as CFString
-        let utiCF = uti as CFString
-
-        // 调用 Launch Services API 设置默认应用
-        let status = LSSetDefaultRoleHandlerForContentType(
-            utiCF,
-            LSRolesMask.all,  // kLSRolesAll
-            bundleIDCF
-        )
-
-        guard status == noErr else {
-            throw LSError.setFailed(status)
-        }
-
-        // 验证设置是否成功
-        let currentApp = try getDefaultApplication(for: uti)
-        guard currentApp == bundleID else {
-            throw LSError.setFailed(-1)
+    func currentHandler(for target: AssociationTarget) throws -> String? {
+        switch target {
+        case .file(let uti):
+            guard let type = UTType(uti) else { throw LSError.invalidUTI }
+            return NSWorkspace.shared.urlForApplication(toOpen: type)
+                .flatMap { Bundle(url: $0)?.bundleIdentifier }
+        case .scheme(let scheme):
+            return try getDefaultHandlerForURLScheme(scheme)
         }
     }
 
-    /// 设置指定文件扩展名的默认应用（覆盖所有相关 UTI）
-    /// 这是更彻底的设置方式，会同时设置主 UTI 和所有动态 UTI
-    /// - Parameters:
-    ///   - bundleID: 应用的 Bundle ID
-    ///   - ext: 文件扩展名，如 ".md"
-    ///   - primaryUTI: 主 UTI 标识符
-    func setDefaultApplicationForExtension(_ bundleID: String, extension ext: String, primaryUTI: String) throws {
-        guard !bundleID.isEmpty, !ext.isEmpty else {
-            throw LSError.invalidUTI
+    @MainActor
+    func changeHandler(for target: AssociationTarget, to bundleID: String) async throws {
+        let workspace = NSWorkspace.shared
+        guard let app = workspace.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw CocoaError(.fileNoSuchFile)
         }
 
-        let bundleIDCF = bundleID as CFString
-
-        // 1. 设置主 UTI
-        let primaryStatus = LSSetDefaultRoleHandlerForContentType(
-            primaryUTI as CFString,
-            LSRolesMask.all,
-            bundleIDCF
-        )
-        if primaryStatus != noErr {
-            print("⚠️  设置主 UTI \(primaryUTI) 失败: \(primaryStatus)")
-        } else {
-            print("✅ 已设置主 UTI: \(primaryUTI) -> \(bundleID)")
-        }
-
-        // 2. 查找并设置所有动态 UTI
-        //    某些应用通过动态 UTI 劫持文件关联，需要逐一覆盖
-        let dynamicUTIs = findAllUTIs(forExtension: ext)
-        for dynUTI in dynamicUTIs {
-            if dynUTI == primaryUTI { continue }
-
-            let status = LSSetDefaultRoleHandlerForContentType(
-                dynUTI as CFString,
-                LSRolesMask.all,
-                bundleIDCF
-            )
-            if status == noErr {
-                print("✅ 已设置动态 UTI: \(dynUTI) -> \(bundleID)")
-            } else {
-                print("⚠️  设置动态 UTI \(dynUTI) 失败: \(status)")
+        switch target {
+        case .file(let uti):
+            guard let type = UTType(uti) else { throw LSError.invalidUTI }
+            try await workspace.setDefaultApplication(at: app, toOpen: type)
+        case .scheme(let scheme):
+            guard let url = URL(string: "\(scheme):"), url.scheme == scheme else {
+                throw LSError.invalidUTI
             }
+            try await workspace.setDefaultApplication(at: app, toOpenURLsWithScheme: scheme)
         }
-    }
-
-    /// 查找一个文件扩展名关联的所有 UTI（包括动态 UTI）
-    /// - Parameter ext: 文件扩展名，如 ".md" 或 "md"
-    /// - Returns: 所有关联的 UTI 标识符
-    func findAllUTIs(forExtension ext: String) -> [String] {
-        var cleanExt = ext
-        if cleanExt.hasPrefix(".") {
-            cleanExt = String(cleanExt.dropFirst())
-        }
-
-        var utis = Set<String>()
-
-        // 方法 1: 通过 UTType 获取
-        if let utType = UTType(filenameExtension: cleanExt) {
-            utis.insert(utType.identifier)
-        }
-
-        // 方法 2: 通过 UTType API 查找所有匹配类型（包括动态 UTI）
-        let allTypes = UTType.types(tag: cleanExt, tagClass: .filenameExtension, conformingTo: nil)
-        for t in allTypes {
-            utis.insert(t.identifier)
-        }
-
-        return Array(utis)
     }
 
     /// 获取可以打开指定 UTI 的所有应用
@@ -245,32 +180,6 @@ final class LaunchServicesManager {
         }
 
         return bundleID
-    }
-
-    /// 设置指定 URL Scheme 的默认处理应用
-    /// - Parameters:
-    ///   - bundleID: 应用的 Bundle ID
-    ///   - scheme: URL Scheme 字符串
-    /// - Throws: LSError 如果设置失败
-    func setDefaultHandlerForURLScheme(_ bundleID: String, scheme: String) throws {
-        guard !scheme.isEmpty, !bundleID.isEmpty else {
-            throw LSError.invalidUTI
-        }
-
-        let bundleIDCF = bundleID as CFString
-        let schemeCF = scheme as CFString
-
-        let status = LSSetDefaultHandlerForURLScheme(schemeCF, bundleIDCF)
-
-        guard status == noErr else {
-            throw LSError.setFailed(status)
-        }
-
-        // 验证设置是否成功
-        let currentApp = try getDefaultHandlerForURLScheme(scheme)
-        guard currentApp == bundleID else {
-            throw LSError.setFailed(-1)
-        }
     }
 
     /// 获取可以处理指定 URL Scheme 的所有应用
