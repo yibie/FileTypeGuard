@@ -277,16 +277,17 @@ final class LaunchServicesManager {
     /// - Parameter scheme: URL Scheme 字符串
     /// - Returns: 应用 Bundle ID 数组
     func getAvailableHandlersForURLScheme(_ scheme: String) -> [String] {
-        guard !scheme.isEmpty else {
+        guard let url = URL(string: "\(scheme):"), url.scheme == scheme else {
             return []
         }
 
-        let schemeCF = scheme as CFString
-
-        guard let apps = LSCopyAllHandlersForURLScheme(schemeCF)?.takeRetainedValue() as? [String] else {
-            return []
+        var bundleIDs = Set<String>()
+        return NSWorkspace.shared.urlsForApplications(toOpen: url).compactMap { applicationURL in
+            guard let bundleID = Bundle(url: applicationURL)?.bundleIdentifier,
+                  bundleIDs.insert(bundleID).inserted else {
+                return nil
+            }
+            return bundleID
         }
-
-        return apps
     }
 }
