@@ -91,32 +91,6 @@ final class LaunchServicesManagerTests: XCTestCase {
         XCTAssertTrue(apps.isEmpty, "空 UTI 应该返回空数组")
     }
 
-    // MARK: - Test setDefaultApplication
-
-    func testSetDefaultApplication_RequiresPermission() {
-        // 注意: 此测试需要系统权限，在 CI 环境中可能失败
-        // 仅作为手动测试参考
-
-        // Given: 一个 UTI 和应用 Bundle ID
-        let uti = "public.plain-text"
-        let bundleID = "com.apple.TextEdit"
-
-        // When: 尝试设置默认应用
-        // Then: 可能需要用户授权（Automation 权限）
-
-        do {
-            try manager.setDefaultApplication(bundleID, for: uti)
-            print("✅ 成功设置 \(uti) 的默认应用为 \(bundleID)")
-
-            // 验证设置
-            let currentApp = try manager.getDefaultApplication(for: uti)
-            XCTAssertEqual(currentApp, bundleID, "默认应用应该被设置为 \(bundleID)")
-        } catch {
-            // 权限问题是预期内的
-            print("⚠️  设置默认应用失败（可能需要权限）: \(error)")
-        }
-    }
-
     // MARK: - Performance Tests
 
     func testPerformance_GetDefaultApplication() {

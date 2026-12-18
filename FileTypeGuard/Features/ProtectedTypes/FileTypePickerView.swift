@@ -19,6 +19,7 @@ struct FileTypePickerView: View {
     // MARK: - Binding
 
     @Binding var isPresented: Bool
+    @EnvironmentObject private var appCoordinator: AppCoordinator
 
     // MARK: - Properties
 
@@ -639,21 +640,7 @@ struct FileTypePickerView: View {
                 try ConfigurationManager.shared.addProtectionRule(rule)
             }
 
-            // 立即设置默认应用
-            switch target {
-            case .fileType(let fileType):
-                if let ext = fileType.extensions.first {
-                    try LaunchServicesManager.shared.setDefaultApplicationForExtension(
-                        app.bundleID,
-                        extension: ext,
-                        primaryUTI: fileType.uti
-                    )
-                } else {
-                    try LaunchServicesManager.shared.setDefaultApplication(app.bundleID, for: fileType.uti)
-                }
-            case .urlScheme(let scheme):
-                try LaunchServicesManager.shared.setDefaultHandlerForURLScheme(app.bundleID, scheme: scheme.scheme)
-            }
+            appCoordinator.applySavedRule(rule)
 
             print("✅ 成功添加保护规则: \(rule.displayName)")
             isPresented = false

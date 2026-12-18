@@ -108,6 +108,7 @@ final class AppCoordinator: ObservableObject {
 
         monitor.stopMonitoring()
         isMonitoring = false
+        protectionEngine.cancelScheduledScan()
 
         print("✅ AppCoordinator: 监控已停止")
     }
@@ -115,6 +116,10 @@ final class AppCoordinator: ObservableObject {
     /// 手动触发检查
     func checkNow() {
         monitor.checkNow()
+    }
+
+    func applySavedRule(_ rule: ProtectionRule) {
+        protectionEngine.applySavedRule(rule)
     }
 
     // MARK: - Private Methods
@@ -126,6 +131,7 @@ final class AppCoordinator: ObservableObject {
             guard let self = self else { return }
 
             Task { @MainActor in
+                guard self.isMonitoring else { return }
                 self.lastCheckTime = Date()
                 self.protectionEngine.validateAllRules()
             }
