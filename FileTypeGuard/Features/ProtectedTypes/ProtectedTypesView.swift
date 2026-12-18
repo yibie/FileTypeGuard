@@ -6,9 +6,8 @@ struct ProtectedTypesView: View {
     // MARK: - State
 
     @StateObject private var viewModel = ProtectedTypesViewModel()
-    @State private var showingAddSheet = false
-    @State private var showingEditSheet = false
-    @State private var ruleToEdit: ProtectionRule?
+    @EnvironmentObject private var appCoordinator: AppCoordinator
+    @Environment(\.openWindow) private var openWindow
 
     // MARK: - Body
 
@@ -27,14 +26,6 @@ struct ProtectedTypesView: View {
             }
         }
         .background(Color(nsColor: .controlBackgroundColor))
-        .sheet(isPresented: $showingAddSheet) {
-            FileTypePickerView(isPresented: $showingAddSheet)
-        }
-        .sheet(isPresented: $showingEditSheet) {
-            if let rule = ruleToEdit {
-                FileTypePickerView(isPresented: $showingEditSheet, editingRule: rule)
-            }
-        }
         .onAppear {
             viewModel.loadRules()
         }
@@ -59,7 +50,7 @@ struct ProtectedTypesView: View {
             .help(String(localized: "refresh_list"))
 
             Button {
-                showingAddSheet = true
+                showRuleEditor()
             } label: {
                 Image(systemName: "plus")
             }
@@ -67,6 +58,11 @@ struct ProtectedTypesView: View {
             .help(String(localized: "add_protection_type"))
         }
         .padding()
+    }
+
+    private func showRuleEditor(editing rule: ProtectionRule? = nil) {
+        appCoordinator.ruleEditorRequest = RuleEditorRequest(editingRule: rule)
+        openWindow(id: "rule-editor")
     }
 
     // MARK: - Rules List
@@ -77,8 +73,7 @@ struct ProtectedTypesView: View {
                 RuleRow(rule: rule)
                     .contextMenu {
                         Button(String(localized: "edit")) {
-                            ruleToEdit = rule
-                            showingEditSheet = true
+                            showRuleEditor(editing: rule)
                         }
 
                         Button(rule.isEnabled ? String(localized: "disable") : String(localized: "enable")) {
@@ -113,7 +108,7 @@ struct ProtectedTypesView: View {
                 .multilineTextAlignment(.center)
 
             Button {
-                showingAddSheet = true
+                showRuleEditor()
             } label: {
                 Label(String(localized: "add_protection_type"), systemImage: "plus.circle.fill")
             }

@@ -11,6 +11,13 @@ struct FileTypeGuardApp: App {
         }
         .defaultSize(width: 900, height: 600)
 
+        Window(String(localized: "protected_types"), id: "rule-editor") {
+            FileTypePickerView(editingRule: appCoordinator.ruleEditorRequest.editingRule)
+                .id(appCoordinator.ruleEditorRequest.id)
+        }
+        .defaultSize(width: 900, height: 600)
+        .windowResizability(.contentMinSize)
+
         // 隐藏 Dock 图标时，通过菜单栏图标访问应用
         MenuBarExtra(String(localized: "open_filetypeguard"), systemImage: "shield.checkered", isInserted: $appCoordinator.hideDockIcon) {
             MenuBarMenuView()
@@ -52,6 +59,7 @@ final class AppCoordinator: ObservableObject {
     @Published var isMonitoring = false
     @Published var lastCheckTime: Date?
     @Published var hideDockIcon = false
+    @Published var ruleEditorRequest = RuleEditorRequest()
 
     // MARK: - Initialization
 
