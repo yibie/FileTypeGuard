@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import ApplicationServices
 import UniformTypeIdentifiers
 import CoreServices
@@ -238,13 +239,12 @@ final class LaunchServicesManager {
             throw LSError.invalidUTI
         }
 
-        let schemeCF = scheme as CFString
-
-        guard let bundleID = LSCopyDefaultHandlerForURLScheme(schemeCF)?.takeRetainedValue() as String? else {
+        guard let url = URL(string: "\(scheme):"), url.scheme == scheme,
+              let applicationURL = NSWorkspace.shared.urlForApplication(toOpen: url) else {
             return nil
         }
 
-        return bundleID
+        return Bundle(url: applicationURL)?.bundleIdentifier
     }
 
     /// 设置指定 URL Scheme 的默认处理应用
@@ -277,16 +277,17 @@ final class LaunchServicesManager {
     /// - Parameter scheme: URL Scheme 字符串
     /// - Returns: 应用 Bundle ID 数组
     func getAvailableHandlersForURLScheme(_ scheme: String) -> [String] {
-        guard !scheme.isEmpty else {
+        guard let url = URL(string: "\(scheme):"), url.scheme == scheme else {
             return []
         }
 
-        let schemeCF = scheme as CFString
-
-        guard let apps = LSCopyAllHandlersForURLScheme(schemeCF)?.takeRetainedValue() as? [String] else {
-            return []
+        var bundleIDs = Set<String>()
+        return NSWorkspace.shared.urlsForApplications(toOpen: url).compactMap { applicationURL in
+            guard let bundleID = Bundle(url: applicationURL)?.bundleIdentifier,
+                  bundleIDs.insert(bundleID).inserted else {
+                return nil
+            }
+            return bundleID
         }
-
-        return apps
     }
 }
