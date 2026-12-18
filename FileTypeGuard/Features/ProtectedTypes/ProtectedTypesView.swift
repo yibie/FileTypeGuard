@@ -13,20 +13,32 @@ struct ProtectedTypesView: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: 0) {
-            // 工具栏
-            toolbar
-
-            Divider()
-
-            // 内容区
+        Group {
             if viewModel.protectionRules.isEmpty {
                 emptyState
             } else {
                 rulesList
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(String(localized: "protected_types"))
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    viewModel.loadRules()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .help(String(localized: "refresh_list"))
+
+                Button {
+                    showingAddSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .help(String(localized: "add_protection_type"))
+            }
+        }
         .sheet(isPresented: $showingAddSheet) {
             FileTypePickerView(isPresented: $showingAddSheet)
         }
@@ -38,35 +50,6 @@ struct ProtectedTypesView: View {
         .onAppear {
             viewModel.loadRules()
         }
-    }
-
-    // MARK: - Toolbar
-
-    private var toolbar: some View {
-        HStack {
-            Text("protected_types")
-                .font(.title2)
-                .fontWeight(.semibold)
-
-            Spacer()
-
-            Button {
-                viewModel.loadRules()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "refresh_list"))
-
-            Button {
-                showingAddSheet = true
-            } label: {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "add_protection_type"))
-        }
-        .padding()
     }
 
     // MARK: - Rules List
@@ -99,29 +82,33 @@ struct ProtectedTypesView: View {
     // MARK: - Empty State
 
     private var emptyState: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "shield.slash")
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 20) {
+                    Image(systemName: "shield.slash")
+                        .font(.system(size: 60))
+                        .foregroundStyle(.secondary)
 
-            Text("no_protection_types")
-                .font(.title2)
-                .fontWeight(.semibold)
+                    Text("no_protection_types")
+                        .font(.title2)
+                        .fontWeight(.semibold)
 
-            Text("add_type_hint")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                    Text("add_type_hint")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
 
-            Button {
-                showingAddSheet = true
-            } label: {
-                Label(String(localized: "add_protection_type"), systemImage: "plus.circle.fill")
+                    Button {
+                        showingAddSheet = true
+                    } label: {
+                        Label(String(localized: "add_protection_type"), systemImage: "plus.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                }
+                .padding(40)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(40)
     }
 }
 
