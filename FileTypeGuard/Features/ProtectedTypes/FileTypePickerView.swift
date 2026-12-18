@@ -13,12 +13,15 @@ enum PickerMode: String, CaseIterable {
     }
 }
 
+struct RuleEditorRequest: Identifiable {
+    let id = UUID()
+    var editingRule: ProtectionRule? = nil
+}
+
 /// 可视化文件类型/URL Scheme 选择器
 struct FileTypePickerView: View {
 
-    // MARK: - Binding
-
-    @Binding var isPresented: Bool
+    @Environment(\.dismiss) private var dismiss
 
     // MARK: - Properties
 
@@ -46,13 +49,6 @@ struct FileTypePickerView: View {
     private let typesByCategory = CommonFileTypes.typesByCategory()
     private let schemesByCategory = CommonURLSchemes.schemesByCategory()
 
-    // MARK: - Initialization
-
-    init(isPresented: Binding<Bool>, editingRule: ProtectionRule? = nil) {
-        self._isPresented = isPresented
-        self.editingRule = editingRule
-    }
-
     // MARK: - Body
 
     var body: some View {
@@ -62,14 +58,11 @@ struct FileTypePickerView: View {
 
             Divider()
 
-            HStack(spacing: 0) {
-                // 左侧：分类 + 列表
+            HSplitView {
                 leftPanel
-
-                Divider()
-
-                // 右侧：应用选择
+                    .frame(minWidth: 250, idealWidth: 415, maxHeight: .infinity)
                 rightPanel
+                    .frame(minWidth: 310, idealWidth: 485, maxHeight: .infinity)
             }
 
             Divider()
@@ -77,7 +70,7 @@ struct FileTypePickerView: View {
             // 底部按钮
             footer
         }
-        .frame(width: 900, height: 600)
+        .frame(minWidth: 620, minHeight: 420)
         .alert(String(localized: "error"), isPresented: $showingError) {
             Button(String(localized: "ok"), role: .cancel) {}
         } message: {
@@ -138,37 +131,27 @@ struct FileTypePickerView: View {
 
             Spacer()
 
-            // 模式切换
-            Picker("", selection: $pickerMode) {
+            Picker("", selection: Binding(get: { pickerMode }, set: selectPickerMode)) {
                 ForEach(PickerMode.allCases, id: \.self) { mode in
                     Text(mode.displayName).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
             .frame(width: 240)
-            .onChange(of: pickerMode) { _ in
-                // 切换模式时清除选择
-                selectedPresetType = nil
-                selectedPresetScheme = nil
-                selectedApplication = nil
-                showCustomInput = false
-                showCustomSchemeInput = false
-                customExtension = ""
-                customScheme = ""
-            }
-
-            Spacer()
-
-            Button {
-                isPresented = false
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
-                    .font(.title3)
-            }
-            .buttonStyle(.plain)
         }
         .padding()
+    }
+
+    private func selectPickerMode(_ mode: PickerMode) {
+        guard pickerMode != mode else { return }
+        pickerMode = mode
+        selectedPresetType = nil
+        selectedPresetScheme = nil
+        selectedApplication = nil
+        showCustomInput = false
+        showCustomSchemeInput = false
+        customExtension = ""
+        customScheme = ""
     }
 
     // MARK: - Left Panel
@@ -205,100 +188,73 @@ struct FileTypePickerView: View {
                 }
             }
         }
-        .frame(width: 450)
     }
 
-    // MARK: - Category Tabs (File Types)
+    // MARK: - Categories
 
     private var categoryTabs: some View {
-        ScrollView(.horizontal, showsIndicators: true) {
-            HStack(spacing: 8) {
-                ForEach(CommonFileTypes.Category.allCases) { category in
-                    Button {
-                        selectedCategory = category
-                        selectedPresetType = nil
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: category.icon)
-                            Text(category.displayName)
-                        }
-                        .font(.subheadline)
-                        .fontWeight(selectedCategory == category ? .semibold : .regular)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(selectedCategory == category ? Color.accentColor : Color.clear)
-                        .foregroundStyle(selectedCategory == category ? .white : .primary)
-                        .cornerRadius(6)
-                    }
-                    .buttonStyle(.plain)
-                }
+        Picker("file_types", selection: Binding(get: { selectedCategory }, set: { category in
+            guard selectedCategory != category else { return }
+            selectedCategory = category
+            selectedPresetType = nil
+            showCustomInput = false
+            selectedApplication = nil
+        })) {
+            ForEach(CommonFileTypes.Category.allCases) { category in
+                Label(category.displayName, systemImage: category.icon).tag(category)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
         }
+        .pickerStyle(.menu)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
     }
 
-    // MARK: - Scheme Category Tabs
-
     private var schemeCategoryTabs: some View {
-        ScrollView(.horizontal, showsIndicators: true) {
-            HStack(spacing: 8) {
-                ForEach(CommonURLSchemes.Category.allCases) { category in
-                    Button {
-                        selectedSchemeCategory = category
-                        selectedPresetScheme = nil
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: category.icon)
-                            Text(category.displayName)
-                        }
-                        .font(.subheadline)
-                        .fontWeight(selectedSchemeCategory == category ? .semibold : .regular)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(selectedSchemeCategory == category ? Color.accentColor : Color.clear)
-                        .foregroundStyle(selectedSchemeCategory == category ? .white : .primary)
-                        .cornerRadius(6)
-                    }
-                    .buttonStyle(.plain)
-                }
+        Picker("url_schemes", selection: Binding(get: { selectedSchemeCategory }, set: { category in
+            guard selectedSchemeCategory != category else { return }
+            selectedSchemeCategory = category
+            selectedPresetScheme = nil
+            showCustomSchemeInput = false
+            selectedApplication = nil
+        })) {
+            ForEach(CommonURLSchemes.Category.allCases) { category in
+                Label(category.displayName, systemImage: category.icon).tag(category)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
         }
+        .pickerStyle(.menu)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
     }
 
     // MARK: - File Type Grid
 
     private var fileTypeGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible())
-            ], spacing: 12) {
+        ScrollView(.vertical) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145))], spacing: 12) {
                 ForEach(typesByCategory[selectedCategory] ?? []) { presetType in
-                    FileTypeCard(
-                        presetType: presetType,
-                        isSelected: selectedPresetType?.id == presetType.id
-                    )
-                    .onTapGesture {
+                    let isSelected = selectedPresetType?.id == presetType.id
+                    Button {
                         selectedPresetType = presetType
                         showCustomInput = false
                         selectedApplication = nil
+                    } label: {
+                        FileTypeCard(presetType: presetType, isSelected: isSelected)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
 
-                // 自定义选项卡片
-                CustomTypeCard(isActive: showCustomInput)
-                    .onTapGesture {
-                        showCustomInput = true
-                        selectedPresetType = nil
-                        selectedApplication = nil
-                        // 延迟聚焦，确保视图已显示
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            isCustomInputFocused = true
-                        }
-                    }
+                Button {
+                    showCustomInput = true
+                    selectedPresetType = nil
+                    selectedApplication = nil
+                } label: {
+                    CustomTypeCard(isActive: showCustomInput)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(showCustomInput ? .isSelected : [])
             }
             .padding()
         }
@@ -307,33 +263,32 @@ struct FileTypePickerView: View {
     // MARK: - URL Scheme Grid
 
     private var urlSchemeGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible())
-            ], spacing: 12) {
+        ScrollView(.vertical) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145))], spacing: 12) {
                 ForEach(schemesByCategory[selectedSchemeCategory] ?? []) { presetScheme in
-                    URLSchemeCard(
-                        presetScheme: presetScheme,
-                        isSelected: selectedPresetScheme?.id == presetScheme.id
-                    )
-                    .onTapGesture {
+                    let isSelected = selectedPresetScheme?.id == presetScheme.id
+                    Button {
                         selectedPresetScheme = presetScheme
                         showCustomSchemeInput = false
                         selectedApplication = nil
+                    } label: {
+                        URLSchemeCard(presetScheme: presetScheme, isSelected: isSelected)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
 
-                // 自定义 Scheme 卡片
-                CustomSchemeCard(isActive: showCustomSchemeInput)
-                    .onTapGesture {
-                        showCustomSchemeInput = true
-                        selectedPresetScheme = nil
-                        selectedApplication = nil
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            isCustomSchemeInputFocused = true
-                        }
-                    }
+                Button {
+                    showCustomSchemeInput = true
+                    selectedPresetScheme = nil
+                    selectedApplication = nil
+                } label: {
+                    CustomSchemeCard(isActive: showCustomSchemeInput)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(showCustomSchemeInput ? .isSelected : [])
             }
             .padding()
         }
@@ -571,7 +526,7 @@ struct FileTypePickerView: View {
             Spacer()
 
             Button(String(localized: "cancel")) {
-                isPresented = false
+                dismiss()
             }
             .keyboardShortcut(.cancelAction)
 
@@ -621,14 +576,16 @@ struct FileTypePickerView: View {
         do {
             let rule: ProtectionRule
             if let existingRule = editingRule {
-                // 编辑模式：保留原有 ID
-                rule = ProtectionRule(
-                    id: existingRule.id,
-                    target: target,
-                    expectedApplication: app,
-                    isEnabled: existingRule.isEnabled,
-                    createdAt: existingRule.createdAt
-                )
+                // 独立窗口打开时，主窗口仍可禁用或删除此规则。
+                guard var updatedRule = ConfigurationManager.shared.getProtectionRules()
+                    .first(where: { $0.id == existingRule.id }) else {
+                    errorMessage = String(localized: "rule_editor_rule_removed")
+                    showingError = true
+                    return
+                }
+                updatedRule.target = target
+                updatedRule.expectedApplication = app
+                rule = updatedRule
                 try ConfigurationManager.shared.updateProtectionRule(rule)
             } else {
                 // 添加新模式
@@ -656,7 +613,7 @@ struct FileTypePickerView: View {
             }
 
             print("✅ 成功添加保护规则: \(rule.displayName)")
-            isPresented = false
+            dismiss()
 
         } catch {
             errorMessage = String(localized: "add rule failed: \(error.localizedDescription)")
@@ -802,5 +759,6 @@ struct CustomSchemeCard: View {
 // MARK: - Preview
 
 #Preview {
-    FileTypePickerView(isPresented: .constant(true))
+    FileTypePickerView()
+        .frame(width: 900, height: 600)
 }

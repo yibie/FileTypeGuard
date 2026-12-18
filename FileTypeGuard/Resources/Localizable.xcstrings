@@ -3779,6 +3779,34 @@
         }
       }
     },
+    "rule_editor_rule_removed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This rule was deleted. Close the editor to continue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このルールは削除されました。続けるにはエディタを閉じてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条规则已删除，请关闭编辑窗口。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這條規則已刪除，請關閉編輯視窗。"
+          }
+        }
+      }
+    },
     "save" : {
       "extractionState" : "stale",
       "localizations" : {
