@@ -18,7 +18,6 @@ struct MainView: View {
             // 内容区
             detailView
         }
-        .navigationTitle("FileTypeGuard")
     }
 
     // MARK: - Sidebar

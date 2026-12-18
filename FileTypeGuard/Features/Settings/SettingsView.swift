@@ -12,27 +12,15 @@ struct SettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                // 标题
-                Text("settings")
-                    .font(.title)
-                    .fontWeight(.bold)
-                    .padding(.bottom, 8)
-
+            VStack(alignment: .leading, spacing: 20) {
                 // 监控设置
                 monitoringSection
-
-                Divider()
 
                 // 通知设置
                 notificationSection
 
-                Divider()
-
                 // 高级设置
                 advancedSection
-
-                Divider()
 
                 // 关于
                 aboutSection
@@ -40,7 +28,7 @@ struct SettingsView: View {
             .padding(24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .navigationTitle(String(localized: "settings"))
         .onAppear {
             viewModel.loadPreferences()
         }
@@ -84,8 +72,9 @@ struct SettingsView: View {
                 }
                 .disabled(!viewModel.monitoringEnabled)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.primary.opacity(0.05))
         .cornerRadius(8)
     }
 
@@ -107,8 +96,9 @@ struct SettingsView: View {
                 }
                 .disabled(!viewModel.showNotifications)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.primary.opacity(0.05))
         .cornerRadius(8)
     }
 
@@ -147,8 +137,9 @@ struct SettingsView: View {
                     appCoordinator.setHideDockIcon(newValue)
                 }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.primary.opacity(0.05))
         .cornerRadius(8)
     }
 
@@ -174,8 +165,9 @@ struct SettingsView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Color.primary.opacity(0.05))
         .cornerRadius(8)
     }
 }

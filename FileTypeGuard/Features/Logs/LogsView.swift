@@ -13,15 +13,14 @@ struct LogsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 工具栏
-            toolbar
+            // 筛选选项（展开时显示）
+            if showingFilter {
+                filterOptions
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
 
-            Divider()
-
-            // 搜索和筛选栏
-            searchBar
-
-            Divider()
+                Divider()
+            }
 
             // 日志列表
             if viewModel.filteredLogs.isEmpty {
@@ -30,48 +29,35 @@ struct LogsView: View {
                 logsList
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(String(localized: "log_records"))
+        .navigationSubtitle(String(localized: "\(viewModel.filteredLogs.count) records"))
+        .searchable(text: $viewModel.searchText, placement: .toolbar, prompt: String(localized: "search_app_or_filetype"))
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                statisticsView
+                    .padding(.horizontal, 6)
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    viewModel.loadLogs()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .help(String(localized: "refresh_logs"))
+
+                Button {
+                    showingFilter.toggle()
+                } label: {
+                    Image(systemName: showingFilter ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                }
+                .help(String(localized: "filter"))
+            }
+        }
         .onAppear {
             viewModel.loadLogs()
         }
-    }
-
-    // MARK: - Toolbar
-
-    private var toolbar: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("log_records")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                Text(String(localized: "\(viewModel.filteredLogs.count) records"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            // 统计信息
-            statisticsView
-
-            Button {
-                viewModel.loadLogs()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "refresh_logs"))
-
-            Button {
-                showingFilter.toggle()
-            } label: {
-                Image(systemName: showingFilter ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "filter"))
-        }
-        .padding()
     }
 
     // MARK: - Statistics View
@@ -90,42 +76,6 @@ struct LogsView: View {
                 color: .red
             )
         }
-    }
-
-    // MARK: - Search Bar
-
-    private var searchBar: some View {
-        VStack(spacing: 12) {
-            // 搜索框
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-
-                TextField(String(localized: "search_app_or_filetype"), text: $viewModel.searchText)
-                    .textFieldStyle(.plain)
-                    .frame(height: 20)
-
-                if !viewModel.searchText.isEmpty {
-                    Button {
-                        viewModel.searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(8)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .cornerRadius(6)
-
-            // 筛选选项（展开时显示）
-            if showingFilter {
-                filterOptions
-            }
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
     }
 
     // MARK: - Filter Options
@@ -176,21 +126,25 @@ struct LogsView: View {
     // MARK: - Empty State
 
     private var emptyState: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 20) {
+                    Image(systemName: "doc.text.magnifyingglass")
+                        .font(.system(size: 60))
+                        .foregroundStyle(.secondary)
 
-            Text("no_log_records")
-                .font(.title2)
-                .fontWeight(.semibold)
+                    Text("no_log_records")
+                        .font(.title2)
+                        .fontWeight(.semibold)
 
-            Text("log_empty_description")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                    Text("log_empty_description")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(40)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(40)
     }
 }
 
